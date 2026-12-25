@@ -266,6 +266,37 @@ def test_compose(service):
     )
 
 
+def test_compose_uses_vartype_default(service):
+    """Test that a default value from the service description is used."""
+    service._actions = [
+        Action(
+            name="Test",
+            in_args=[
+                Argument(name="Argument1", vartype=Vartype("ui4", None, None, None)),
+                Argument(name="Argument2", vartype=Vartype("string", "1", None, None)),
+            ],
+            out_args=[],
+        )
+    ]
+    service.DEFAULT_ARGS = {}
+
+    # The missing argument is filled in from the service description
+    assert service.compose_args("Test", {"Argument1": 0}) == [
+        ("Argument1", 0),
+        ("Argument2", "1"),
+    ]
+    # DEFAULT_ARGS and given arguments take precedence, in that order
+    service.DEFAULT_ARGS = {"Argument2": "2"}
+    assert service.compose_args("Test", {"Argument1": 0})[1] == ("Argument2", "2")
+    assert service.compose_args("Test", {"Argument1": 0, "Argument2": "3"})[1] == (
+        "Argument2",
+        "3",
+    )
+    # An argument without any default is still required
+    with pytest.raises(ValueError):
+        service.compose_args("Test", {"Argument2": "3"})
+
+
 def test_build_command(service):
     """Test creation of SOAP body and headers from a command."""
     headers, body = service.build_command(
